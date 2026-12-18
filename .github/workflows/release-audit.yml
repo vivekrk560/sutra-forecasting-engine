@@ -11,6 +11,8 @@ permissions:
 jobs:
   dependencies:
     runs-on: ubuntu-latest
+    env:
+      PIP_BUILD_CONSTRAINT: ${{ github.workspace }}/constraints.txt
     strategy:
       fail-fast: false
       matrix:
@@ -24,6 +26,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/sutra-audit-env"
           target="$RUNNER_TEMP/sutra-audit-env/bin/python"
+          "$target" -m pip install -c constraints.txt --upgrade pip setuptools
           "$target" -m pip install -c constraints.txt -e ".[dev]"
           "$target" -m pip check
           "$target" - <<'PY'
