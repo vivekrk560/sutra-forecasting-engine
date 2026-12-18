@@ -79,7 +79,7 @@ def test_routing_ties_and_failure():
     assert result.forecasts.iloc[0].selected_model == "naive"
     assert result.model_selection.set_index("model_id").loc["croston", "eligibility"] == "ROUTED_OUT"
     assert result.model_selection["fold_count"].max() == 4
-    import sutra_forecasting.engine as engine
+    from sutra_forecasting import engine
 
     original = engine._predict
 
@@ -115,7 +115,7 @@ def test_invalid_series_and_config():
 
 
 def test_refit_failure_and_frozen_zero():
-    import sutra_forecasting.engine as engine
+    from sutra_forecasting import engine
 
     data = panel([5] * 18)
     original = engine._predict

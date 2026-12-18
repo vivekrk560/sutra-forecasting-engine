@@ -114,6 +114,7 @@ class Forecaster:
             raise FitError("horizon must be a positive integer")
         if self._history is None:
             raise FitError("model has not been fitted")
+        values: Vector
         if self._rate is not None:
             values = np.full(horizon, self._rate)
         elif self._fit is not None:

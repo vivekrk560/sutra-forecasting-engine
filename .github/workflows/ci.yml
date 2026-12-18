@@ -24,7 +24,7 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: ruff check .
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: ruff format --check .
+        run: ruff format --diff .
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: mypy
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}

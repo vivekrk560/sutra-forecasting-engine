@@ -35,7 +35,7 @@ class RunConfig:
         if self.seasonal_period is None:
             periods = {"D": 7, "W-MON": 52, "MS": 12}
             object.__setattr__(self, "seasonal_period", periods[self.frequency])
-        names = (
+        names: tuple[str, ...] = (
             "horizon", "seasonal_period", "min_train", "step", "min_folds", "trailing_window",
         )
         if self.max_folds is not None:

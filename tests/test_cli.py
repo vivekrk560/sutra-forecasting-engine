@@ -20,7 +20,7 @@ def test_cli_outputs_and_overwrite():
         assert len(list(output.iterdir())) == 9
         summary = json.loads((output / "run_summary.json").read_text())
         assert summary["series_count"] == 1
-        assert summary["stale_count" if "forecasting" == "eda" else "stale_series"] == 1
+        assert summary["stale_series"] == 1
         assert summary["config"]["horizon"] == 2
         assert len(summary["source_sha256"]) == 64
         assert "001,STALE" in (output / "validation.csv").read_text()

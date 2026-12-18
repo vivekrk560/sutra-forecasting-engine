@@ -40,14 +40,22 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings = json.loads(config_path.read_text(encoding="utf-8-sig")) if config_path else {}
         if not isinstance(settings, dict):
-            raise ValueError("config must be a JSON object")
+            raise TypeError("config must be a JSON object")
         config = ForecastConfig(**(settings | options))
         raw = source.read_bytes()
         data = pd.read_csv(
             io.BytesIO(raw), dtype={config.series_column: str, config.period_column: str},
             keep_default_na=False,
         )
-        names = "forecasts model_selection backtest_predictions backtest_metrics holdout_metrics validation model_failures".split()
+        names = [
+            "forecasts",
+            "model_selection",
+            "backtest_predictions",
+            "backtest_metrics",
+            "holdout_metrics",
+            "validation",
+            "model_failures",
+        ]
         outputs = [output_dir / f"{name}.csv" for name in names]
         outputs.extend(output_dir / f"run_summary.{ext}" for ext in ("json", "md"))
         reserved = {source.resolve()}

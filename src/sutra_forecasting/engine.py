@@ -14,21 +14,81 @@ from .schemas import ForecastConfig, ForecastResult
 from .validation import audit, prepare
 
 Row = dict[str, Any]
-METRIC = "count denominator absolute_error_sum signed_error_sum mae rmse wape bias".split()
-PREDICTIONS = (
-    "series_id model_id origin_date target_period horizon_index actual forecast "
-    "absolute_error signed_error fit_status"
-).split()
-SELECTION = ("series_id model_id rank eligibility fold_count expected_folds failures selected "
-             "selected_for_holdout reason pattern fit_diagnostics").split() + METRIC
-FORECASTS = (
-    "series_id cutoff origin_date target_period horizon_index selected_model forecast "
-    "forecast_status stale imputed clipped_count"
-).split()
-HOLDOUT = "series_id model_id origin_date status".split() + METRIC
-FAILURES = "series_id model_id stage origin_date reason".split()
-VALIDATION = "series_id issue_code severity details count".split()
-BACKTEST_METRICS = "scope series_id model_id horizon_index".split() + METRIC
+METRIC = [
+    "count",
+    "denominator",
+    "absolute_error_sum",
+    "signed_error_sum",
+    "mae",
+    "rmse",
+    "wape",
+    "bias",
+]
+PREDICTIONS = [
+    "series_id",
+    "model_id",
+    "origin_date",
+    "target_period",
+    "horizon_index",
+    "actual",
+    "forecast",
+    "absolute_error",
+    "signed_error",
+    "fit_status",
+]
+SELECTION = [
+    "series_id",
+    "model_id",
+    "rank",
+    "eligibility",
+    "fold_count",
+    "expected_folds",
+    "failures",
+    "selected",
+    "selected_for_holdout",
+    "reason",
+    "pattern",
+    "fit_diagnostics",
+] + METRIC
+FORECASTS = [
+    "series_id",
+    "cutoff",
+    "origin_date",
+    "target_period",
+    "horizon_index",
+    "selected_model",
+    "forecast",
+    "forecast_status",
+    "stale",
+    "imputed",
+    "clipped_count",
+]
+HOLDOUT = [
+    "series_id",
+    "model_id",
+    "origin_date",
+    "status",
+] + METRIC
+FAILURES = [
+    "series_id",
+    "model_id",
+    "stage",
+    "origin_date",
+    "reason",
+]
+VALIDATION = [
+    "series_id",
+    "issue_code",
+    "severity",
+    "details",
+    "count",
+]
+BACKTEST_METRICS = [
+    "scope",
+    "series_id",
+    "model_id",
+    "horizon_index",
+] + METRIC
 
 
 def _day(value: pd.Timestamp) -> str:
@@ -63,7 +123,7 @@ def _rank(rows: list[Row], config: ForecastConfig) -> list[Row]:
     preferred = {model: index for index, model in enumerate(config.preference)}
     comparable = [row for row in rows if row["eligibility"] == "COMPARABLE"]
     metric = "wape" if comparable and comparable[0]["wape"] is not None else "mae"
-    ranked = []
+    ranked: list[Row] = []
     while comparable:
         best = min(row[metric] for row in comparable)
         tied = [row for row in comparable if row[metric] <= best + config.tie_tolerance]
@@ -178,7 +238,7 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
         ends = inner_ends if reserve else config.origins(length)
         selection_length = holdout_end if reserve else length
         if not values[:selection_length].any():
-            rows = [{"series_id": key, "model_id": "zero", "eligibility": "ALL_ZERO",
+            rows: list[Row] = [{"series_id": key, "model_id": "zero", "eligibility": "ALL_ZERO",
                      "reason": "no positive demand in selection history", "selected": False}]
             ranked = rows
         else:
@@ -203,7 +263,7 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                     result["status"] = "OK"
             holdout.append(result)
         final_origin = dates[-1]
-        fallback = {"series_id": key, "model_id": "naive", "eligibility": "NOT_VALIDATED",
+        fallback: Row = {"series_id": key, "model_id": "naive", "eligibility": "NOT_VALIDATED",
                     "reason": "naive fallback without comparable refit"}
         existing_naive = next((row for row in rows if row["model_id"] == "naive"), None)
         if not any(row["model_id"] == "naive" for row in ranked):
