@@ -34,3 +34,17 @@ pytest with pytest-cov, and the `build` frontend. Each job ran 15 tests
 with 95% source coverage.
 
 [GitHub Actions run](https://github.com/vivekrk560/sutra-forecasting-engine/actions/runs/50271799274)
+
+## 2026-12-18 technical review rectification
+
+Codex read and preserved the separate technical review and specification. Codex
+implemented and tested data validation, export and numerical fixes,
+shared-support portfolio comparison and the owner-approved restart policy,
+and the release audit workflow. Implementation and synthetic verification
+were AI-assisted. Maintainer review and release approval remain pending.
+
+Hosted Python 3.11 and 3.12 passed all quality gates with 22 tests and
+95% reported coverage in each job. Hosted dependency and history audits passed
+after updating the bootstrap tools. Before-and-after reproductions, exact runs,
+audit scope and remaining release decisions are in the
+[technical review resolution](docs/technical_review_resolution.md).

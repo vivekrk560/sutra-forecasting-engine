@@ -40,3 +40,6 @@ and [contributor instructions](CONTRIBUTING.md) for checks. Licensing is pending
 The seed 42 monthly panel with cutoff 2024-12-01 produced 12 forecasted histories and 36 future rows, 1 stale history, 11 scored holdouts and 1 unavailable holdout. 20 convergence failures were audited during comparison; all series received forecasts.
 The forecasting run used --holdout and --min-train 24 to make additive seasonal models eligible.
 The [verification record](AI_ASSISTANCE.md) lists the local test commands and remaining checks.
+
+See the [technical review resolution](docs/technical_review_resolution.md) for
+regressions, current hosted verification and release-audit evidence.
