@@ -18,15 +18,31 @@ def test_h01_duplicate_headers_rejected_before_pandas(tmp_path, capsys, mapped):
     source = tmp_path / "input.csv"
     config = tmp_path / "config.json"
     names = ("Item, ID", "Date", "Qty") if mapped else ("series_id", "period", "actual")
-    config.write_text(json.dumps(dict(zip(
-        ("series_column", "period_column", "actual_column"), names, strict=True
-    ))))
+    config.write_text(
+        json.dumps(
+            dict(
+                zip(
+                    ("series_column", "period_column", "actual_column"),
+                    names,
+                    strict=True,
+                )
+            )
+        )
+    )
     with source.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow([*names, names[-1]])
         writer.writerow(["001", "2024-01-01", 1, 999])
     target = tmp_path / "reports"
-    args = ["run", "--input", str(source), "--output-dir", str(target), "--config", str(config)]
+    args = [
+        "run",
+        "--input",
+        str(source),
+        "--output-dir",
+        str(target),
+        "--config",
+        str(config),
+    ]
     with pytest.raises(SystemExit, match="2"):
         main(args)
     assert "duplicate CSV header names" in capsys.readouterr().err
@@ -36,7 +52,7 @@ def test_h01_duplicate_headers_rejected_before_pandas(tmp_path, capsys, mapped):
         writer.writerow(names)
         writer.writerow(["001", "2024-01-01", 1])
     assert main(args) == 0
-    path = target / 'forecasts.csv'
+    path = target / "forecasts.csv"
     with path.open(newline="") as stream:
         assert next(csv.DictReader(stream))["series_id"] == "001"
 
@@ -48,16 +64,28 @@ def test_h02_spreadsheet_export_neutralizes_text_and_keeps_default_keys(tmp_path
         writer = csv.writer(stream, quoting=csv.QUOTE_ALL)
         writer.writerow(["series_id", "period", "actual"])
         writer.writerows((key, "2024-01-01", 1) for key in ids)
-    csv_name = 'forecasts.csv'
+    csv_name = "forecasts.csv"
     for mode in ("canonical", "spreadsheet"):
         output = tmp_path / mode
-        args = ["run", "--input", str(source), "--output-dir", str(output), "--horizon", "1"]
+        args = [
+            "run",
+            "--input",
+            str(source),
+            "--output-dir",
+            str(output),
+            "--horizon",
+            "1",
+        ]
         if mode == "spreadsheet":
             args.append("--spreadsheet-safe")
         assert main(args) == 0
         with (output / csv_name).open(encoding="utf-8", newline="") as stream:
             rows = list(csv.DictReader(stream))
-        expected = ids if mode == "canonical" else [f"text: {key}" for key in ids[:5]] + ids[5:]
+        expected = (
+            ids
+            if mode == "canonical"
+            else [f"text: {key}" for key in ids[:5]] + ids[5:]
+        )
         assert sorted(row["series_id"] for row in rows) == sorted(expected)
 
 
@@ -79,9 +107,13 @@ def test_h03_scores_check_shape_and_float_range():
 
 
 def test_h03_range_check_on_api_and_cli(tmp_path, capsys):
-    data = pd.DataFrame({"series_id": ["001", "001"],
-                         "period": ["2024-01-01", "2024-02-01"],
-                         "actual": [MAX_ACTUAL, MAX_ACTUAL]})
+    data = pd.DataFrame(
+        {
+            "series_id": ["001", "001"],
+            "period": ["2024-01-01", "2024-02-01"],
+            "actual": [MAX_ACTUAL, MAX_ACTUAL],
+        }
+    )
     assert forecast(data, ForecastConfig()).summary["series_count"] == 1
     source = tmp_path / "input.csv"
     target = tmp_path / "reports"

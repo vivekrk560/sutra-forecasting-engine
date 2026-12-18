@@ -59,7 +59,12 @@ def test_holdout_selection_and_earlier_predictions_are_frozen():
     pd.testing.assert_frame_equal(
         first.backtest_predictions, altered.backtest_predictions
     )
-    assert set(first.backtest_metrics.scope) == {"series", "panel_common", "panel_model_specific", "selected_panel"}
+    assert set(first.backtest_metrics.scope) == {
+        "series",
+        "panel_common",
+        "panel_model_specific",
+        "selected_panel",
+    }
     assert first.forecasts.forecast.tolist() == [1, 8, 2]
     assert altered.forecasts.forecast.tolist() == [500, 500, 500]
 
@@ -207,7 +212,10 @@ def test_f01_common_portfolio_is_compared_on_identical_support():
         [panel([10] * 12, "A"), panel([0, 0, 100] * 4, "B"), panel([3], "short")]
     )
     result = forecast(
-        data, ForecastConfig(models=("naive", "croston"), min_train=4, horizon=2, min_folds=2)
+        data,
+        ForecastConfig(
+            models=("naive", "croston"), min_train=4, horizon=2, min_folds=2
+        ),
     )
     totals = result.backtest_metrics[result.backtest_metrics.horizon_index.isna()]
     common = totals[totals.scope.eq("panel_common")].set_index("model_id")
@@ -226,7 +234,9 @@ def test_f01_common_portfolio_is_compared_on_identical_support():
     assert chosen.series_coverage == 2 / 3
     no_common = forecast(
         data[data.series_id.eq("B")],
-        ForecastConfig(models=("naive", "croston"), min_train=4, horizon=2, min_folds=2),
+        ForecastConfig(
+            models=("naive", "croston"), min_train=4, horizon=2, min_folds=2
+        ),
     ).backtest_metrics
     common = no_common[no_common.scope.eq("panel_common")]
     assert set(common.comparison_status) == {"NOT_COMPARABLE"}

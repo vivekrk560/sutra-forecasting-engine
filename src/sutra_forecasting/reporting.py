@@ -12,9 +12,9 @@ import pandas as pd
 def _spreadsheet_text(value: Any) -> Any:
     if isinstance(value, str) and value:
         normalized = normalize("NFKC", value)
-        if any(ord(char) < 32 for char in normalized.lstrip(" ")[:1]) or normalized.lstrip().startswith(
-            ("=", "+", "-", "@")
-        ):
+        if any(
+            ord(char) < 32 for char in normalized.lstrip(" ")[:1]
+        ) or normalized.lstrip().startswith(("=", "+", "-", "@")):
             return f"text: {value}"
     return value
 
@@ -41,7 +41,9 @@ def write_reports(
         path = output_dir / f"{name}.csv"
         if spreadsheet_safe:
             escaped = table.map(_spreadsheet_text).rename(columns=_spreadsheet_text)
-            escaped.to_csv(path, index=False, quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+            escaped.to_csv(
+                path, index=False, quoting=csv.QUOTE_ALL, lineterminator="\r\n"
+            )
         else:
             table.to_csv(path, index=False, lineterminator="\r\n")
     (output_dir / f"{summary_name}.json").write_text(payload + "\n", encoding="utf-8")

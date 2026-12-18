@@ -85,12 +85,16 @@ VALIDATION = [
     "details",
     "count",
 ]
-BACKTEST_METRICS = [
-    "scope",
-    "series_id",
-    "model_id",
-    "horizon_index",
-] + METRIC + COVERAGE
+BACKTEST_METRICS = (
+    [
+        "scope",
+        "series_id",
+        "model_id",
+        "horizon_index",
+    ]
+    + METRIC
+    + COVERAGE
+)
 
 
 def _day(value: pd.Timestamp) -> str:
@@ -329,12 +333,19 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                     result["status"] = "OK"
             holdout.append(result)
             restarted = bool(
-                result.get("status") == "OK" and result.get("model_id") == "zero"
+                result.get("status") == "OK"
+                and result.get("model_id") == "zero"
                 and values[holdout_end:].any()
             )
         if restarted:
             rows = _compare(
-                key, values, dates, config.origins(length), config, [], failures,
+                key,
+                values,
+                dates,
+                config.origins(length),
+                config,
+                [],
+                failures,
                 stage="PRODUCTION_RESELECTION",
             )
             for row in rows:
@@ -347,7 +358,9 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
             "model_id": "naive",
             "eligibility": "NOT_VALIDATED",
             "reason": "naive fallback without comparable refit",
-            "selection_stage": "PRODUCTION_RESELECTION" if restarted else "HISTORICAL_COMPARISON",
+            "selection_stage": "PRODUCTION_RESELECTION"
+            if restarted
+            else "HISTORICAL_COMPARISON",
         }
         existing_naive = next((row for row in rows if row["model_id"] == "naive"), None)
         if not any(row["model_id"] == "naive" for row in ranked):
@@ -383,7 +396,11 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
             elif status == "NOT_VALIDATED":
                 row["reason"] += "; selected naive fallback"
             if restarted:
-                status = "RESELECTED_AFTER_HOLDOUT" if status == "OK" else "RESTART_NOT_VALIDATED"
+                status = (
+                    "RESELECTED_AFTER_HOLDOUT"
+                    if status == "OK"
+                    else "RESTART_NOT_VALIDATED"
+                )
             offset = pd.tseries.frequencies.to_offset(config.frequency)
             assert offset is not None
             targets = pd.date_range(
@@ -409,7 +426,9 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                 )
             break
     prediction_table = pd.DataFrame(predictions, columns=PREDICTIONS)
-    selection_table = pd.DataFrame(selections + production_selections, columns=SELECTION)
+    selection_table = pd.DataFrame(
+        selections + production_selections, columns=SELECTION
+    )
     selected = selection_table["selected"].eq(True)
     summary: dict[str, Any] = {
         "config": asdict(config),
@@ -417,7 +436,9 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
         "forecasted_series": int(selected.sum()),
         "prediction_rows": len(predictions),
         "portfolio_comparison_models": config.models,
-        "reselected_after_holdout": len({row["series_id"] for row in production_selections}),
+        "reselected_after_holdout": len(
+            {row["series_id"] for row in production_selections}
+        ),
         "fit_failure_count": len(failures),
         "stale_series": sum(row["issue_code"] == "STALE" for row in validation),
         "models_selected": selection_table.loc[selected, "model_id"]
@@ -433,7 +454,9 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
         selection_table,
         prediction_table,
         pd.DataFrame(
-            portfolio_metrics(prediction_table, selection_table, config.models, config.horizon),
+            portfolio_metrics(
+                prediction_table, selection_table, config.models, config.horizon
+            ),
             columns=BACKTEST_METRICS,
         ),
         pd.DataFrame(holdout, columns=HOLDOUT),

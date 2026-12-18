@@ -30,7 +30,9 @@ def finite_metric(value: float) -> float:
 def scores(actual: Vector, forecast: Vector) -> dict[str, float | int | None]:
     """Compute pooled errors from equal-length finite nonnegative vectors."""
     if actual.ndim != 1 or forecast.ndim != 1 or actual.shape != forecast.shape:
-        raise ValueError("actual and forecast must be equal-length one-dimensional vectors")
+        raise ValueError(
+            "actual and forecast must be equal-length one-dimensional vectors"
+        )
     if not np.isfinite(actual).all() or not np.isfinite(forecast).all():
         raise ValueError("actual and forecast must be finite")
     if (actual < 0).any() or (forecast < 0).any():
