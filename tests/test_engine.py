@@ -59,7 +59,7 @@ def test_holdout_selection_and_earlier_predictions_are_frozen():
     pd.testing.assert_frame_equal(
         first.backtest_predictions, altered.backtest_predictions
     )
-    assert set(first.backtest_metrics.scope) == {"series", "panel", "selected_panel"}
+    assert set(first.backtest_metrics.scope) == {"series", "panel_common", "panel_model_specific", "selected_panel"}
     assert first.forecasts.forecast.tolist() == [1, 8, 2]
     assert altered.forecasts.forecast.tolist() == [500, 500, 500]
 
@@ -145,7 +145,7 @@ def test_invalid_series_and_config():
             raise AssertionError(option)
 
 
-def test_refit_failure_and_frozen_zero():
+def test_f02_refit_failure_and_restart_reselection():
     from sutra_forecasting import engine
 
     data = panel([5] * 18)
@@ -170,7 +170,15 @@ def test_refit_failure_and_frozen_zero():
         ForecastConfig(horizon=3, min_train=3, holdout=True),
     )
     assert zero.holdout_metrics.iloc[0].model_id == "zero"
-    assert zero.forecasts.iloc[0].forecast_status == "FROZEN_ZERO_BASELINE"
+    assert zero.holdout_metrics.iloc[0].mae == 9
+    assert zero.forecasts.iloc[0].forecast_status == "RESELECTED_AFTER_HOLDOUT"
+    assert zero.forecasts.iloc[0].selected_model == "naive"
+    assert list(zero.forecasts.forecast) == [10, 10, 10]
+    assert zero.backtest_predictions.empty
+    assert zero.summary["reselected_after_holdout"] == 1
+    assert zero.model_selection.iloc[0].selected_for_holdout
+    selected = zero.model_selection[zero.model_selection.selected.eq(True)].iloc[0]
+    assert selected.selection_stage == "PRODUCTION_RESELECTION"
     assert zero.holdout_metrics.iloc[0].wape == 1.0
 
 
@@ -192,3 +200,46 @@ def test_forecast_adapter_rejects_invalid_operations():
     fitted = instance.predict(3)
     assert fitted.shape == (3,)
     assert fitted[0] == fitted[2]
+
+
+def test_f01_common_portfolio_is_compared_on_identical_support():
+    data = pd.concat(
+        [panel([10] * 12, "A"), panel([0, 0, 100] * 4, "B"), panel([3], "short")]
+    )
+    result = forecast(
+        data, ForecastConfig(models=("naive", "croston"), min_train=4, horizon=2, min_folds=2)
+    )
+    totals = result.backtest_metrics[result.backtest_metrics.horizon_index.isna()]
+    common = totals[totals.scope.eq("panel_common")].set_index("model_id")
+    specific = totals[totals.scope.eq("panel_model_specific")].set_index("model_id")
+    assert common["wape"].to_dict() == {"naive": 0.0, "croston": 0.0}
+    assert common["denominator"].to_dict() == {"naive": 80.0, "croston": 80.0}
+    assert set(common["count"]) == {8}
+    assert set(common.excluded_decision_count) == {8}
+    assert set(common.comparison_status) == {"COMPARABLE"}
+    assert specific.loc["naive", "denominator"] == 380
+    assert specific.loc["naive", "wape"] == 500 / 380
+    assert specific.loc["croston", "eligible_series_count"] == 1
+    chosen = totals[totals.scope.eq("selected_panel")].iloc[0]
+    assert chosen.forecasted_series_count == 3
+    assert chosen.included_series_count == 2
+    assert chosen.series_coverage == 2 / 3
+    no_common = forecast(
+        data[data.series_id.eq("B")],
+        ForecastConfig(models=("naive", "croston"), min_train=4, horizon=2, min_folds=2),
+    ).backtest_metrics
+    common = no_common[no_common.scope.eq("panel_common")]
+    assert set(common.comparison_status) == {"NOT_COMPARABLE"}
+    assert common.wape.isna().all()
+
+
+def test_f02_cessation_keeps_frozen_holdout_selection():
+    data = panel([10] * 15 + [0] * 3)
+    result = forecast(
+        data, ForecastConfig(models=("naive",), horizon=3, min_train=3, holdout=True)
+    )
+    evidence = result.holdout_metrics.iloc[0]
+    assert evidence.model_id == "naive" and evidence.denominator == 0
+    assert evidence.mae == 10
+    assert list(result.forecasts.forecast) == [0, 0, 0]
+    assert result.summary["reselected_after_holdout"] == 0

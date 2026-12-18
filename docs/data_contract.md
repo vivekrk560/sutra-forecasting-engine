@@ -16,3 +16,21 @@ bucket contributes to metrics and is counted in the audit.
 A series is stale if its next expected bucket falls on or before the declared cutoff.
 Staleness is an audit flag and does not add unobserved buckets at the end of the history.
 Without a cutoff, there is no external as-of date and staleness is not assessed.
+
+## CSV headers and spreadsheet export
+
+The CLI validates the original UTF-8 CSV header before applying pandas parsing.
+Duplicate names are rejected, including duplicated mapped names. An optional UTF-8
+BOM and quoted headers are supported.
+
+Canonical CSV is the default and preserves exact series IDs. Use `--spreadsheet-safe`
+for human-facing copies. It quotes every field and prefixes potentially formula-like
+or control-prefixed strings with `text: `. This presentation mode changes affected
+CSV text cells only. Use canonical CSV or the Python API for joins and round trips.
+Spreadsheet behavior varies, including after saving or re-exporting a file.
+
+Accepted actual values are at most `1e150` demand units per bucket. An over-limit
+observation in permitted history stops the run with an explicit range error before
+reports are written. This bound leaves headroom for variation and smoothing calculations.
+Error helpers reject nonfinite results and incompatible vector shapes. RMSE scales
+errors before squaring. WAPE and signed bias remain undefined with a zero actual total.

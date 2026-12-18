@@ -1,0 +1,63 @@
+name: Release audit
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Resolve and inventory the CI environment
+        run: |
+          python -m venv "$RUNNER_TEMP/sutra-audit-env"
+          target="$RUNNER_TEMP/sutra-audit-env/bin/python"
+          "$target" -m pip install -c constraints.txt -e ".[dev]"
+          "$target" -m pip check
+          "$target" - <<'PY'
+          import json
+          from importlib.metadata import distributions
+
+          for dist in sorted(distributions(), key=lambda item: item.name.lower()):
+              meta = dist.metadata
+              print(json.dumps({
+                  "name": dist.name,
+                  "version": dist.version,
+                  "license_expression": meta.get("License-Expression"),
+                  "license_classifiers": [
+                      item for item in meta.get_all("Classifier", []) if item.startswith("License ::")
+                  ],
+                  "license_metadata": (meta.get("License") or "").splitlines()[0:1],
+                  "notice_files": meta.get_all("License-File", []),
+              }))
+          PY
+      - name: Query Python advisories for the resolved CI environment
+        run: |
+          python -m pip install pip-audit==2.9.0
+          target="$RUNNER_TEMP/sutra-audit-env/bin/python"
+          site_path=$("$target" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          python -m pip_audit --path "$site_path" --strict --progress-spinner off --format json
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan reachable Git history for secrets
+        run: |
+          export GOBIN="$RUNNER_TEMP/sutra-audit-tools"
+          go install github.com/zricethezav/gitleaks/v8@v8.24.3
+          "$GOBIN/gitleaks" git --redact=100 --log-opts="--all --full-history" .

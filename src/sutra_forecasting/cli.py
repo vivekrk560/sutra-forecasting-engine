@@ -2,14 +2,12 @@
 
 import argparse
 import hashlib
-import io
 import json
 from pathlib import Path
 from time import perf_counter
 
-import pandas as pd
-
 from . import ForecastConfig, forecast
+from .csv_input import read_demand_csv
 from .reporting import write_reports
 
 
@@ -34,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     ):
         run.add_argument(f"--{name}", type=int)
     run.add_argument("--overwrite", action="store_true")
+    run.add_argument("--spreadsheet-safe", action="store_true")
     run.add_argument("--models", type=lambda value: tuple(value.split(",")))
     run.add_argument("--strategy")
     run.add_argument("--holdout", action=argparse.BooleanOptionalAction)
@@ -43,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = options.pop("output_dir")
     config_path = options.pop("config", None)
     overwrite = options.pop("overwrite", False)
+    spreadsheet_safe = options.pop("spreadsheet_safe", False)
     started = perf_counter()
     try:
         settings = (
@@ -54,11 +54,7 @@ def main(argv: list[str] | None = None) -> int:
             raise TypeError("config must be a JSON object")
         config = ForecastConfig(**(settings | options))
         raw = source.read_bytes()
-        data = pd.read_csv(
-            io.BytesIO(raw),
-            dtype={config.series_column: str, config.period_column: str},
-            keep_default_na=False,
-        )
+        data = read_demand_csv(raw, config.series_column, config.period_column)
         names = [
             "forecasts",
             "model_selection",
@@ -82,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
             "source_sha256": hashlib.sha256(raw).hexdigest(),
             "runtime_seconds": perf_counter() - started,
             "version": "0.1.0.dev0",
+            "spreadsheet_safe_csv": spreadsheet_safe,
         }
         write_reports(
             output_dir,
@@ -89,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
             "run_summary",
             summary,
             overwrite=overwrite,
+            spreadsheet_safe=spreadsheet_safe,
         )
     except (OSError, ValueError, TypeError) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")

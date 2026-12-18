@@ -8,6 +8,7 @@ from re import fullmatch
 import pandas as pd
 
 FREQUENCIES = ("D", "W-MON", "MS")
+MAX_ACTUAL = 1e150
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,8 @@ def prepare(
                 continue
             if not isfinite(value) or value < 0:
                 issues.add("INVALID_ACTUAL")
+            elif value > MAX_ACTUAL:
+                raise ValueError(f"actual exceeds supported maximum ({MAX_ACTUAL:g})")
             elif period in rows:
                 issues.add("DUPLICATE_PERIOD")
             else:

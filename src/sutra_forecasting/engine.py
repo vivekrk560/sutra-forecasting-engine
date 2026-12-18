@@ -10,6 +10,7 @@ import pandas as pd
 from .classification import classify
 from .evaluation import Vector, scores
 from .models import INTERMITTENT, FitError, forecaster
+from .portfolio import COVERAGE, portfolio_metrics
 from .schemas import ForecastConfig, ForecastResult
 from .validation import audit, prepare
 
@@ -46,6 +47,7 @@ SELECTION = [
     "failures",
     "selected",
     "selected_for_holdout",
+    "selection_stage",
     "reason",
     "pattern",
     "fit_diagnostics",
@@ -88,7 +90,7 @@ BACKTEST_METRICS = [
     "series_id",
     "model_id",
     "horizon_index",
-] + METRIC
+] + METRIC + COVERAGE
 
 
 def _day(value: pd.Timestamp) -> str:
@@ -163,6 +165,8 @@ def _compare(
     config: ForecastConfig,
     predictions: list[Row],
     failures: list[Row],
+    *,
+    stage: str = "BACKTEST",
 ) -> list[Row]:
     selection = []
     initial = values[: ends[0]] if ends else values[:0]
@@ -210,7 +214,7 @@ def _compare(
                     {
                         "series_id": key,
                         "model_id": model,
-                        "stage": "BACKTEST",
+                        "stage": stage,
                         "origin_date": _day(dates[end - 1]),
                         "reason": str(error),
                     }
@@ -239,45 +243,6 @@ def _compare(
     return selection
 
 
-def _aggregate(predictions: pd.DataFrame, selection: pd.DataFrame) -> pd.DataFrame:
-    comparable = selection[selection["eligibility"] == "COMPARABLE"]
-    if predictions.empty or comparable.empty:
-        return pd.DataFrame(columns=BACKTEST_METRICS)
-    standard = predictions.merge(
-        comparable[["series_id", "model_id"]], on=["series_id", "model_id"]
-    )
-    chosen = predictions.merge(
-        comparable.loc[comparable["selected"].eq(True), ["series_id", "model_id"]],
-        on=["series_id", "model_id"],
-    )
-    rows = []
-    for scope, frame, keys in (
-        ("series", standard, ["series_id", "model_id"]),
-        ("panel", standard, ["model_id"]),
-        ("selected_panel", chosen.assign(model_id="selected"), ["model_id"]),
-    ):
-        for by_horizon in (False, True):
-            group_keys = keys + (["horizon_index"] if by_horizon else [])
-            for key, group in frame.groupby(group_keys, sort=True):
-                record = dict(
-                    zip(
-                        group_keys,
-                        key if isinstance(key, tuple) else (key,),
-                        strict=True,
-                    )
-                )
-                rows.append(
-                    {
-                        "scope": scope,
-                        **record,
-                        **scores(
-                            group["actual"].to_numpy(), group["forecast"].to_numpy()
-                        ),
-                    }
-                )
-    return pd.DataFrame(rows, columns=BACKTEST_METRICS)
-
-
 def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
     """Compare models on complete folds, refit, and forecast by series."""
     mapping = {
@@ -292,6 +257,7 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
     failures: list[Row] = []
     forecasts: list[Row] = []
     holdout: list[Row] = []
+    production_selections: list[Row] = []
     for history in prepare(
         mapped,
         config.frequency,
@@ -334,7 +300,10 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
         else:
             rows = _compare(key, values, dates, ends, config, predictions, failures)
             ranked = _rank(rows, config)
+        for row in rows:
+            row["selection_stage"] = "HISTORICAL_COMPARISON"
         selections.extend(rows)
+        restarted = False
         if config.holdout:
             result: Row = {"series_id": key, "status": "NOT_AVAILABLE"}
             if reserve and ranked:
@@ -359,12 +328,26 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                     result.update(scores(values[holdout_end:], predicted))
                     result["status"] = "OK"
             holdout.append(result)
+            restarted = bool(
+                result.get("status") == "OK" and result.get("model_id") == "zero"
+                and values[holdout_end:].any()
+            )
+        if restarted:
+            rows = _compare(
+                key, values, dates, config.origins(length), config, [], failures,
+                stage="PRODUCTION_RESELECTION",
+            )
+            for row in rows:
+                row["selection_stage"] = "PRODUCTION_RESELECTION"
+            ranked = _rank(rows, config)
+            production_selections.extend(rows)
         final_origin = dates[-1]
         fallback: Row = {
             "series_id": key,
             "model_id": "naive",
             "eligibility": "NOT_VALIDATED",
             "reason": "naive fallback without comparable refit",
+            "selection_stage": "PRODUCTION_RESELECTION" if restarted else "HISTORICAL_COMPARISON",
         }
         existing_naive = next((row for row in rows if row["model_id"] == "naive"), None)
         if not any(row["model_id"] == "naive" for row in ranked):
@@ -389,16 +372,18 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                 row["reason"] += f"; refit failed: {error}"
                 continue
             if row is fallback:
-                selections.append(row)
+                (production_selections if restarted else selections).append(row)
             row["selected"] = True
             row["fit_diagnostics"] = json.dumps(
                 diagnostics, sort_keys=True, allow_nan=False
             )
             status = "OK" if row["eligibility"] == "COMPARABLE" else "NOT_VALIDATED"
             if model == "zero":
-                status = "ALL_ZERO" if not values.any() else "FROZEN_ZERO_BASELINE"
+                status = "ALL_ZERO"
             elif status == "NOT_VALIDATED":
                 row["reason"] += "; selected naive fallback"
+            if restarted:
+                status = "RESELECTED_AFTER_HOLDOUT" if status == "OK" else "RESTART_NOT_VALIDATED"
             offset = pd.tseries.frequencies.to_offset(config.frequency)
             assert offset is not None
             targets = pd.date_range(
@@ -424,13 +409,15 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                 )
             break
     prediction_table = pd.DataFrame(predictions, columns=PREDICTIONS)
-    selection_table = pd.DataFrame(selections, columns=SELECTION)
+    selection_table = pd.DataFrame(selections + production_selections, columns=SELECTION)
     selected = selection_table["selected"].eq(True)
     summary: dict[str, Any] = {
         "config": asdict(config),
         "series_count": int(selection_table["series_id"].nunique()),
         "forecasted_series": int(selected.sum()),
         "prediction_rows": len(predictions),
+        "portfolio_comparison_models": config.models,
+        "reselected_after_holdout": len({row["series_id"] for row in production_selections}),
         "fit_failure_count": len(failures),
         "stale_series": sum(row["issue_code"] == "STALE" for row in validation),
         "models_selected": selection_table.loc[selected, "model_id"]
@@ -445,7 +432,10 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
         pd.DataFrame(forecasts, columns=FORECASTS),
         selection_table,
         prediction_table,
-        _aggregate(prediction_table, selection_table),
+        pd.DataFrame(
+            portfolio_metrics(prediction_table, selection_table, config.models, config.horizon),
+            columns=BACKTEST_METRICS,
+        ),
         pd.DataFrame(holdout, columns=HOLDOUT),
         pd.DataFrame(validation, columns=VALIDATION),
         pd.DataFrame(failures, columns=FAILURES),
