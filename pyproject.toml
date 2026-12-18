@@ -21,3 +21,13 @@ pythonpath = ["src"]
 [tool.mypy]
 files = ["src"]
 check_untyped_defs = true
+
+[project.scripts]
+sutra-forecast = "sutra_forecasting.cli:main"
+
+[tool.ruff]
+target-version = "py311"
+
+[[tool.mypy.overrides]]
+module = ["statsmodels.*"]
+ignore_missing_imports = true

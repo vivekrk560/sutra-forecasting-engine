@@ -18,6 +18,9 @@ class SeriesHistory:
     values: pd.Series
     issues: tuple[str, ...]
     imputed: int = 0
+    stale: bool = False
+    excluded_after_cutoff: int = 0
+    reordered: bool = False
 
 
 def _date(value: object) -> pd.Timestamp:
@@ -41,11 +44,13 @@ def prepare(
         raise ValueError("frequency must be D, W-MON or MS")
     limit = _date(cutoff) if cutoff is not None else None
     offset = pd.tseries.frequencies.to_offset(frequency)
+    assert offset is not None
     if not data["series_id"].map(lambda value: isinstance(value, str) and bool(value.strip())).all():
         raise ValueError("series_id must contain nonempty strings")
-    result = []
+    result: list[SeriesHistory] = []
     for series_id, group in data.groupby("series_id", sort=True):
         issues: set[str] = set()
+        excluded = 0
         rows: dict[pd.Timestamp, float] = {}
         for raw_period, raw_value in group[["period", "actual"]].itertuples(index=False, name=None):
             try:
@@ -54,6 +59,7 @@ def prepare(
                 issues.add("INVALID_DATE")
                 continue
             if limit is not None and period > limit:
+                excluded += 1
                 continue
             if not offset.is_on_offset(period):
                 issues.add("OFF_GRID")
@@ -81,5 +87,32 @@ def prepare(
             elif missing:
                 values = values.reindex(grid, fill_value=0.0)
                 imputed = missing
-        result.append(SeriesHistory(str(series_id), values, tuple(sorted(issues)), imputed))
+        stale = bool(
+            limit is not None and not values.empty and values.index[-1] + offset <= limit
+        )
+        result.append(
+            SeriesHistory(
+                str(series_id), values, tuple(sorted(issues)), imputed, stale, excluded,
+                list(rows) != sorted(rows),
+            )
+        )
     return result
+
+
+def audit(history: SeriesHistory) -> list[dict[str, object]]:
+    """Return errors and explicit cutoff, ordering, gap and staleness events."""
+    rows: list[dict[str, object]] = [
+        {"series_id": history.series_id, "issue_code": issue, "severity": "error",
+         "details": issue.replace("_", " ").lower(), "count": 1}
+        for issue in history.issues
+    ]
+    for code, severity, details, count in (
+        ("STALE", "warning", "Last observation ends before the cutoff bucket", int(history.stale)),
+        ("IMPUTED_ZERO", "warning", "Missing periods filled with zero", history.imputed),
+        ("AFTER_CUTOFF", "info", "Observations excluded after cutoff", history.excluded_after_cutoff),
+        ("REORDERED", "info", "Observations sorted chronologically", int(history.reordered)),
+    ):
+        if count:
+            rows.append({"series_id": history.series_id, "issue_code": code,
+                         "severity": severity, "details": details, "count": count})
+    return rows

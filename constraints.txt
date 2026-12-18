@@ -1,0 +1,11 @@
+# Versions used for local Python 3.11 runtime verification.
+numpy==2.2.6
+pandas==2.3.2
+python-dateutil==2.9.0.post0
+pytz==2025.2
+tzdata==2025.2
+six==1.17.0
+scipy==1.16.2
+statsmodels==0.14.5
+patsy==1.0.1
+packaging==25.0

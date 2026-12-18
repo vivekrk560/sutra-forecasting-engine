@@ -1,0 +1,5 @@
+{
+  "frequency": "MS",
+  "horizon": 3,
+  "seasonal_period": 12
+}

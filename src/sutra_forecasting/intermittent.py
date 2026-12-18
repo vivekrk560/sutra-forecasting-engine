@@ -1,4 +1,4 @@
-﻿"""Croston, SBA and TSB expected demand rates."""
+"""Croston, SBA and TSB expected demand rates."""
 
 from typing import Literal
 

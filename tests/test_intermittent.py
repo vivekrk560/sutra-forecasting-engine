@@ -1,4 +1,4 @@
-﻿from sutra_forecasting.intermittent import intermittent_rate
+from sutra_forecasting.intermittent import intermittent_rate
 
 
 def test_intermittent_rates():
