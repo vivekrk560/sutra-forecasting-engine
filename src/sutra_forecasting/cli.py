@@ -24,7 +24,14 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--frequency")
     run.add_argument("--cutoff")
     run.add_argument("--gap-policy", choices=("strict", "fill_zero"))
-    for name in ("horizon", "seasonal-period", "min-train", "step", "min-folds", "max-folds"):
+    for name in (
+        "horizon",
+        "seasonal-period",
+        "min-train",
+        "step",
+        "min-folds",
+        "max-folds",
+    ):
         run.add_argument(f"--{name}", type=int)
     run.add_argument("--overwrite", action="store_true")
     run.add_argument("--models", type=lambda value: tuple(value.split(",")))
@@ -38,13 +45,18 @@ def main(argv: list[str] | None = None) -> int:
     overwrite = options.pop("overwrite", False)
     started = perf_counter()
     try:
-        settings = json.loads(config_path.read_text(encoding="utf-8-sig")) if config_path else {}
+        settings = (
+            json.loads(config_path.read_text(encoding="utf-8-sig"))
+            if config_path
+            else {}
+        )
         if not isinstance(settings, dict):
             raise TypeError("config must be a JSON object")
         config = ForecastConfig(**(settings | options))
         raw = source.read_bytes()
         data = pd.read_csv(
-            io.BytesIO(raw), dtype={config.series_column: str, config.period_column: str},
+            io.BytesIO(raw),
+            dtype={config.series_column: str, config.period_column: str},
             keep_default_na=False,
         )
         names = [
@@ -62,15 +74,22 @@ def main(argv: list[str] | None = None) -> int:
         if config_path:
             reserved.add(config_path.resolve())
         if any(path.resolve() in reserved for path in outputs):
-            raise ValueError("report paths cannot overwrite input or configuration files")
+            raise ValueError(
+                "report paths cannot overwrite input or configuration files"
+            )
         result = forecast(data, config)
         summary = result.summary | {
             "source_sha256": hashlib.sha256(raw).hexdigest(),
             "runtime_seconds": perf_counter() - started,
             "version": "0.1.0.dev0",
         }
-        write_reports(output_dir, {name: getattr(result, name) for name in names},
-                      "run_summary", summary, overwrite=overwrite)
+        write_reports(
+            output_dir,
+            {name: getattr(result, name) for name in names},
+            "run_summary",
+            summary,
+            overwrite=overwrite,
+        )
     except (OSError, ValueError, TypeError) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
     return 0

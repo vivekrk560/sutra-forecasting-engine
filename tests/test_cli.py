@@ -13,9 +13,19 @@ def test_cli_outputs_and_overwrite():
         data = folder / "input.csv"
         data.write_text("series_id,period,actual\n001,2020-01-01,3\n001,2020-02-01,4\n")
         output = folder / "results"
-        args = ["run", "--input", str(data), "--output-dir", str(output),
-                "--config", str(ROOT / "examples" / "monthly_config.json"),
-                "--horizon", "2", "--cutoff", "2020-04-01"]
+        args = [
+            "run",
+            "--input",
+            str(data),
+            "--output-dir",
+            str(output),
+            "--config",
+            str(ROOT / "examples" / "monthly_config.json"),
+            "--horizon",
+            "2",
+            "--cutoff",
+            "2020-04-01",
+        ]
         assert main(args) == 0
         assert len(list(output.iterdir())) == 9
         summary = json.loads((output / "run_summary.json").read_text())
@@ -41,8 +51,17 @@ def test_cli_rejects_bad_config():
         config = folder / "config.json"
         config.write_text("[]")
         try:
-            main(["run", "--input", str(config), "--output-dir", str(folder),
-                  "--config", str(config)])
+            main(
+                [
+                    "run",
+                    "--input",
+                    str(config),
+                    "--output-dir",
+                    str(folder),
+                    "--config",
+                    str(config),
+                ]
+            )
         except SystemExit as exc:
             assert exc.code == 2
         else:

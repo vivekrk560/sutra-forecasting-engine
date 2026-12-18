@@ -36,7 +36,12 @@ class RunConfig:
             periods = {"D": 7, "W-MON": 52, "MS": 12}
             object.__setattr__(self, "seasonal_period", periods[self.frequency])
         names: tuple[str, ...] = (
-            "horizon", "seasonal_period", "min_train", "step", "min_folds", "trailing_window",
+            "horizon",
+            "seasonal_period",
+            "min_train",
+            "step",
+            "min_folds",
+            "trailing_window",
         )
         if self.max_folds is not None:
             names += ("max_folds",)
@@ -45,7 +50,10 @@ class RunConfig:
             if type(value) is not int or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
         fields = (self.series_column, self.period_column, self.actual_column)
-        if any(not isinstance(field, str) or not field for field in fields) or len(set(fields)) != 3:
+        if (
+            any(not isinstance(field, str) or not field for field in fields)
+            or len(set(fields)) != 3
+        ):
             raise ValueError("input columns must be distinct nonempty strings")
 
     @property
@@ -58,4 +66,4 @@ class RunConfig:
         """Return complete fold boundaries as exclusive training ends."""
         assert self.step is not None
         ends = list(range(self.min_train, length - self.horizon + 1, self.step))
-        return ends if self.max_folds is None else ends[-self.max_folds:]
+        return ends if self.max_folds is None else ends[-self.max_folds :]

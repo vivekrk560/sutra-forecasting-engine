@@ -19,7 +19,12 @@ def intermittent_rate(
     if not (0 < alpha <= 1 and 0 < beta <= 1):
         raise ValueError("alpha and beta must be in (0, 1]")
     values = np.asarray(history, dtype=float)
-    if values.ndim != 1 or not len(values) or not np.isfinite(values).all() or (values < 0).any():
+    if (
+        values.ndim != 1
+        or not len(values)
+        or not np.isfinite(values).all()
+        or (values < 0).any()
+    ):
         raise ValueError("history must be a nonempty finite non-negative vector")
     events = np.flatnonzero(values)
     if not len(events):

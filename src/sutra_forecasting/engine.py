@@ -98,24 +98,39 @@ def _day(value: pd.Timestamp) -> str:
 def _predict(model: str, values: Vector, config: ForecastConfig) -> tuple[Vector, Row]:
     if model == "zero":
         return np.zeros(config.horizon), {"clipped_count": 0}
-    instance = forecaster(model, config.season, config.trailing_window, config.alpha, config.beta)
+    instance = forecaster(
+        model, config.season, config.trailing_window, config.alpha, config.beta
+    )
     instance.fit(values)
     return instance.predict(config.horizon), instance.diagnostics
 
 
 def _record(
-    key: str, model: str, dates: pd.DatetimeIndex, end: int, values: Vector, predicted: Vector,
+    key: str,
+    model: str,
+    dates: pd.DatetimeIndex,
+    end: int,
+    values: Vector,
+    predicted: Vector,
 ) -> list[Row]:
     rows = []
     for lead, estimate in enumerate(predicted, 1):
         target = end + lead - 1
         actual = values[target]
-        rows.append({
-            "series_id": key, "model_id": model, "origin_date": _day(dates[end - 1]),
-            "target_period": _day(dates[target]), "horizon_index": lead, "actual": actual,
-            "forecast": estimate, "absolute_error": abs(estimate - actual),
-            "signed_error": estimate - actual, "fit_status": "OK",
-        })
+        rows.append(
+            {
+                "series_id": key,
+                "model_id": model,
+                "origin_date": _day(dates[end - 1]),
+                "target_period": _day(dates[target]),
+                "horizon_index": lead,
+                "actual": actual,
+                "forecast": estimate,
+                "absolute_error": abs(estimate - actual),
+                "signed_error": estimate - actual,
+                "fit_status": "OK",
+            }
+        )
     return rows
 
 
@@ -127,9 +142,13 @@ def _rank(rows: list[Row], config: ForecastConfig) -> list[Row]:
     while comparable:
         best = min(row[metric] for row in comparable)
         tied = [row for row in comparable if row[metric] <= best + config.tie_tolerance]
-        winner = min(tied, key=lambda row: (
-            preferred.get(row["model_id"], len(preferred)), row["model_id"],
-        ))
+        winner = min(
+            tied,
+            key=lambda row: (
+                preferred.get(row["model_id"], len(preferred)),
+                row["model_id"],
+            ),
+        )
         comparable.remove(winner)
         winner["rank"] = len(ranked) + 1
         ranked.append(winner)
@@ -137,22 +156,42 @@ def _rank(rows: list[Row], config: ForecastConfig) -> list[Row]:
 
 
 def _compare(
-    key: str, values: Vector, dates: pd.DatetimeIndex, ends: list[int], config: ForecastConfig,
-    predictions: list[Row], failures: list[Row],
+    key: str,
+    values: Vector,
+    dates: pd.DatetimeIndex,
+    ends: list[int],
+    config: ForecastConfig,
+    predictions: list[Row],
+    failures: list[Row],
 ) -> list[Row]:
     selection = []
-    initial = values[:ends[0]] if ends else values[:0]
+    initial = values[: ends[0]] if ends else values[:0]
     pattern = classify(initial, min_periods=config.min_train)
     intermittent = pattern.label in ("INTERMITTENT", "LUMPY")
     for model in config.models:
-        row: Row = {"series_id": key, "model_id": model, "fold_count": 0,
-                    "expected_folds": len(ends), "failures": 0, "selected": False,
-                    "selected_for_holdout": False, "pattern": pattern.label}
+        row: Row = {
+            "series_id": key,
+            "model_id": model,
+            "fold_count": 0,
+            "expected_folds": len(ends),
+            "failures": 0,
+            "selected": False,
+            "selected_for_holdout": False,
+            "pattern": pattern.label,
+        }
         selection.append(row)
-        instance = forecaster(model, config.season, config.trailing_window,
-                              config.alpha, config.beta)
-        if config.strategy == "demand_pattern" and model in INTERMITTENT and not intermittent:
-            row.update(eligibility="ROUTED_OUT", reason="initial prefix ADI does not indicate intermittent demand")
+        instance = forecaster(
+            model, config.season, config.trailing_window, config.alpha, config.beta
+        )
+        if (
+            config.strategy == "demand_pattern"
+            and model in INTERMITTENT
+            and not intermittent
+        ):
+            row.update(
+                eligibility="ROUTED_OUT",
+                reason="initial prefix ADI does not indicate intermittent demand",
+            )
             continue
         if not ends:
             row.update(eligibility="NOT_VALIDATED", reason="no complete folds")
@@ -167,21 +206,36 @@ def _compare(
                 predicted, _ = _predict(model, values[:end], config)
             except (FitError, FloatingPointError, np.linalg.LinAlgError) as error:
                 row["failures"] += 1
-                failures.append({"series_id": key, "model_id": model, "stage": "BACKTEST",
-                                 "origin_date": _day(dates[end - 1]), "reason": str(error)})
+                failures.append(
+                    {
+                        "series_id": key,
+                        "model_id": model,
+                        "stage": "BACKTEST",
+                        "origin_date": _day(dates[end - 1]),
+                        "reason": str(error),
+                    }
+                )
             else:
                 row["fold_count"] += 1
                 local.extend(_record(key, model, dates, end, values, predicted))
         predictions.extend(local)
         if row["failures"]:
-            row.update(eligibility="FAILED_FOLD", reason="failed one or more required folds")
+            row.update(
+                eligibility="FAILED_FOLD", reason="failed one or more required folds"
+            )
         elif len(ends) < config.min_folds:
-            row.update(eligibility="NOT_VALIDATED", reason="insufficient completed folds")
+            row.update(
+                eligibility="NOT_VALIDATED", reason="insufficient completed folds"
+            )
         else:
             row.update(eligibility="COMPARABLE", reason="completed every required fold")
         if local:
-            row.update(scores(np.asarray([p["actual"] for p in local]),
-                              np.asarray([p["forecast"] for p in local])))
+            row.update(
+                scores(
+                    np.asarray([p["actual"] for p in local]),
+                    np.asarray([p["forecast"] for p in local]),
+                )
+            )
     return selection
 
 
@@ -189,10 +243,13 @@ def _aggregate(predictions: pd.DataFrame, selection: pd.DataFrame) -> pd.DataFra
     comparable = selection[selection["eligibility"] == "COMPARABLE"]
     if predictions.empty or comparable.empty:
         return pd.DataFrame(columns=BACKTEST_METRICS)
-    standard = predictions.merge(comparable[["series_id", "model_id"]],
-                                 on=["series_id", "model_id"])
-    chosen = predictions.merge(comparable.loc[comparable["selected"].eq(True), ["series_id", "model_id"]],
-                               on=["series_id", "model_id"])
+    standard = predictions.merge(
+        comparable[["series_id", "model_id"]], on=["series_id", "model_id"]
+    )
+    chosen = predictions.merge(
+        comparable.loc[comparable["selected"].eq(True), ["series_id", "model_id"]],
+        on=["series_id", "model_id"],
+    )
     rows = []
     for scope, frame, keys in (
         ("series", standard, ["series_id", "model_id"]),
@@ -202,16 +259,32 @@ def _aggregate(predictions: pd.DataFrame, selection: pd.DataFrame) -> pd.DataFra
         for by_horizon in (False, True):
             group_keys = keys + (["horizon_index"] if by_horizon else [])
             for key, group in frame.groupby(group_keys, sort=True):
-                record = dict(zip(group_keys, key if isinstance(key, tuple) else (key,), strict=True))
-                rows.append({"scope": scope, **record,
-                             **scores(group["actual"].to_numpy(), group["forecast"].to_numpy())})
+                record = dict(
+                    zip(
+                        group_keys,
+                        key if isinstance(key, tuple) else (key,),
+                        strict=True,
+                    )
+                )
+                rows.append(
+                    {
+                        "scope": scope,
+                        **record,
+                        **scores(
+                            group["actual"].to_numpy(), group["forecast"].to_numpy()
+                        ),
+                    }
+                )
     return pd.DataFrame(rows, columns=BACKTEST_METRICS)
 
 
 def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
     """Compare models on complete folds, refit, and forecast by series."""
-    mapping = {config.series_column: "series_id", config.period_column: "period",
-               config.actual_column: "actual"}
+    mapping = {
+        config.series_column: "series_id",
+        config.period_column: "period",
+        config.actual_column: "actual",
+    }
     mapped = data[[name for name in mapping if name in data]].rename(columns=mapping)
     validation: list[dict[str, object]] = []
     selections: list[Row] = []
@@ -219,13 +292,23 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
     failures: list[Row] = []
     forecasts: list[Row] = []
     holdout: list[Row] = []
-    for history in prepare(mapped, config.frequency, config.cutoff,
-                           fill_zero=config.gap_policy == "fill_zero"):
+    for history in prepare(
+        mapped,
+        config.frequency,
+        config.cutoff,
+        fill_zero=config.gap_policy == "fill_zero",
+    ):
         key = history.series_id
         validation.extend(audit(history))
         if history.issues:
-            selections.append({"series_id": key, "eligibility": "INVALID_GRID",
-                               "reason": "|".join(history.issues), "selected": False})
+            selections.append(
+                {
+                    "series_id": key,
+                    "eligibility": "INVALID_GRID",
+                    "reason": "|".join(history.issues),
+                    "selected": False,
+                }
+            )
             if config.holdout:
                 holdout.append({"series_id": key, "status": "NOT_AVAILABLE"})
             continue
@@ -238,8 +321,15 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
         ends = inner_ends if reserve else config.origins(length)
         selection_length = holdout_end if reserve else length
         if not values[:selection_length].any():
-            rows: list[Row] = [{"series_id": key, "model_id": "zero", "eligibility": "ALL_ZERO",
-                     "reason": "no positive demand in selection history", "selected": False}]
+            rows: list[Row] = [
+                {
+                    "series_id": key,
+                    "model_id": "zero",
+                    "eligibility": "ALL_ZERO",
+                    "reason": "no positive demand in selection history",
+                    "selected": False,
+                }
+            ]
             ranked = rows
         else:
             rows = _compare(key, values, dates, ends, config, predictions, failures)
@@ -256,31 +346,54 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                     predicted, _ = _predict(model, values[:holdout_end], config)
                 except (FitError, FloatingPointError, np.linalg.LinAlgError) as error:
                     result["status"] = "FIT_FAILED"
-                    failures.append({"series_id": key, "model_id": model, "stage": "HOLDOUT",
-                                     "origin_date": result["origin_date"], "reason": str(error)})
+                    failures.append(
+                        {
+                            "series_id": key,
+                            "model_id": model,
+                            "stage": "HOLDOUT",
+                            "origin_date": result["origin_date"],
+                            "reason": str(error),
+                        }
+                    )
                 else:
                     result.update(scores(values[holdout_end:], predicted))
                     result["status"] = "OK"
             holdout.append(result)
         final_origin = dates[-1]
-        fallback: Row = {"series_id": key, "model_id": "naive", "eligibility": "NOT_VALIDATED",
-                    "reason": "naive fallback without comparable refit"}
+        fallback: Row = {
+            "series_id": key,
+            "model_id": "naive",
+            "eligibility": "NOT_VALIDATED",
+            "reason": "naive fallback without comparable refit",
+        }
         existing_naive = next((row for row in rows if row["model_id"] == "naive"), None)
         if not any(row["model_id"] == "naive" for row in ranked):
-            ranked = [*ranked, existing_naive if existing_naive is not None else fallback]
+            ranked = [
+                *ranked,
+                existing_naive if existing_naive is not None else fallback,
+            ]
         for row in ranked:
             model = row["model_id"]
             try:
                 predicted, diagnostics = _predict(model, values, config)
             except (FitError, FloatingPointError, np.linalg.LinAlgError) as error:
-                failures.append({"series_id": key, "model_id": model, "stage": "REFIT",
-                                 "origin_date": _day(final_origin), "reason": str(error)})
+                failures.append(
+                    {
+                        "series_id": key,
+                        "model_id": model,
+                        "stage": "REFIT",
+                        "origin_date": _day(final_origin),
+                        "reason": str(error),
+                    }
+                )
                 row["reason"] += f"; refit failed: {error}"
                 continue
             if row is fallback:
                 selections.append(row)
             row["selected"] = True
-            row["fit_diagnostics"] = json.dumps(diagnostics, sort_keys=True, allow_nan=False)
+            row["fit_diagnostics"] = json.dumps(
+                diagnostics, sort_keys=True, allow_nan=False
+            )
             status = "OK" if row["eligibility"] == "COMPARABLE" else "NOT_VALIDATED"
             if model == "zero":
                 status = "ALL_ZERO" if not values.any() else "FROZEN_ZERO_BASELINE"
@@ -288,32 +401,53 @@ def forecast(data: pd.DataFrame, config: ForecastConfig) -> ForecastResult:
                 row["reason"] += "; selected naive fallback"
             offset = pd.tseries.frequencies.to_offset(config.frequency)
             assert offset is not None
-            targets = pd.date_range(final_origin + offset, periods=config.horizon, freq=offset)
-            for lead, (target, value) in enumerate(zip(targets, predicted, strict=True), 1):
-                forecasts.append({
-                    "series_id": key, "cutoff": config.cutoff, "origin_date": _day(final_origin),
-                    "target_period": _day(target), "horizon_index": lead, "selected_model": model,
-                    "forecast": value, "forecast_status": status, "stale": history.stale,
-                    "imputed": history.imputed, "clipped_count": diagnostics["clipped_count"],
-                })
+            targets = pd.date_range(
+                final_origin + offset, periods=config.horizon, freq=offset
+            )
+            for lead, (target, value) in enumerate(
+                zip(targets, predicted, strict=True), 1
+            ):
+                forecasts.append(
+                    {
+                        "series_id": key,
+                        "cutoff": config.cutoff,
+                        "origin_date": _day(final_origin),
+                        "target_period": _day(target),
+                        "horizon_index": lead,
+                        "selected_model": model,
+                        "forecast": value,
+                        "forecast_status": status,
+                        "stale": history.stale,
+                        "imputed": history.imputed,
+                        "clipped_count": diagnostics["clipped_count"],
+                    }
+                )
             break
     prediction_table = pd.DataFrame(predictions, columns=PREDICTIONS)
     selection_table = pd.DataFrame(selections, columns=SELECTION)
     selected = selection_table["selected"].eq(True)
     summary: dict[str, Any] = {
-        "config": asdict(config), "series_count": int(selection_table["series_id"].nunique()),
-        "forecasted_series": int(selected.sum()), "prediction_rows": len(predictions),
-        "fit_failure_count": len(failures), "stale_series": sum(
-            row["issue_code"] == "STALE" for row in validation
-        ), "models_selected": selection_table.loc[selected, "model_id"].value_counts().to_dict(),
+        "config": asdict(config),
+        "series_count": int(selection_table["series_id"].nunique()),
+        "forecasted_series": int(selected.sum()),
+        "prediction_rows": len(predictions),
+        "fit_failure_count": len(failures),
+        "stale_series": sum(row["issue_code"] == "STALE" for row in validation),
+        "models_selected": selection_table.loc[selected, "model_id"]
+        .value_counts()
+        .to_dict(),
         "origin_start": min((row["origin_date"] for row in forecasts), default=None),
         "origin_end": max((row["origin_date"] for row in forecasts), default=None),
         "overlapping_targets": config.step is not None and config.step < config.horizon,
         "limitations": "Ranking folds are optimistic selection estimates. Holdout is reported separately.",
     }
     return ForecastResult(
-        pd.DataFrame(forecasts, columns=FORECASTS), selection_table, prediction_table,
-        _aggregate(prediction_table, selection_table), pd.DataFrame(holdout, columns=HOLDOUT),
-        pd.DataFrame(validation, columns=VALIDATION), pd.DataFrame(failures, columns=FAILURES),
+        pd.DataFrame(forecasts, columns=FORECASTS),
+        selection_table,
+        prediction_table,
+        _aggregate(prediction_table, selection_table),
+        pd.DataFrame(holdout, columns=HOLDOUT),
+        pd.DataFrame(validation, columns=VALIDATION),
+        pd.DataFrame(failures, columns=FAILURES),
         summary,
     )

@@ -19,7 +19,9 @@ def write_reports(
     paths = [output_dir / f"{name}.csv" for name in tables]
     paths.extend(output_dir / f"{summary_name}.{suffix}" for suffix in ("json", "md"))
     if not overwrite and any(path.exists() for path in paths):
-        raise FileExistsError("report files already exist; use --overwrite to replace them")
+        raise FileExistsError(
+            "report files already exist; use --overwrite to replace them"
+        )
     payload = json.dumps(summary, indent=2, allow_nan=False)
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, table in tables.items():

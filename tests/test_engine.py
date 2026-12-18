@@ -8,7 +8,9 @@ from sutra_forecasting.models import FitError, forecaster
 
 def panel(values, key="001"):
     dates = pd.date_range("2023-01-01", periods=len(values), freq="MS")
-    return pd.DataFrame({"series_id": key, "period": dates.strftime("%Y-%m-%d"), "actual": values})
+    return pd.DataFrame(
+        {"series_id": key, "period": dates.strftime("%Y-%m-%d"), "actual": values}
+    )
 
 
 def test_baselines_and_scores():
@@ -41,15 +43,22 @@ def test_smoothing_smoke():
 
 def test_holdout_selection_and_earlier_predictions_are_frozen():
     data = panel([1, 8, 2] * 12)
-    config = ForecastConfig(models=("naive", "seasonal_naive"), seasonal_period=3,
-                            min_train=6, horizon=3, holdout=True)
+    config = ForecastConfig(
+        models=("naive", "seasonal_naive"),
+        seasonal_period=3,
+        min_train=6,
+        horizon=3,
+        holdout=True,
+    )
     first = forecast(data, config)
     data.loc[33:, "actual"] = 500
     altered = forecast(data, config)
     assert first.holdout_metrics.iloc[0].model_id == "seasonal_naive"
     assert altered.holdout_metrics.iloc[0].model_id == "seasonal_naive"
     assert altered.holdout_metrics.iloc[0].wape > first.holdout_metrics.iloc[0].wape
-    pd.testing.assert_frame_equal(first.backtest_predictions, altered.backtest_predictions)
+    pd.testing.assert_frame_equal(
+        first.backtest_predictions, altered.backtest_predictions
+    )
     assert set(first.backtest_metrics.scope) == {"series", "panel", "selected_panel"}
     assert first.forecasts.forecast.tolist() == [1, 8, 2]
     assert altered.forecasts.forecast.tolist() == [500, 500, 500]
@@ -62,22 +71,34 @@ def test_strict_gaps_imputation_cutoff_stale_and_zero():
     assert set(strict.forecasts.series_id) == {"002", "003"}
     assert set(strict.forecasts.forecast_status) == {"ALL_ZERO", "NOT_VALIDATED"}
     assert "MISSING_PERIODS" in set(strict.validation.issue_code)
-    filled = forecast(data, ForecastConfig(models=("naive",), cutoff="2023-03-01",
-                                           gap_policy="fill_zero"))
+    filled = forecast(
+        data,
+        ForecastConfig(models=("naive",), cutoff="2023-03-01", gap_policy="fill_zero"),
+    )
     row = filled.forecasts[filled.forecasts.series_id.eq("001")].iloc[0]
     assert row.forecast == 6 and row.imputed == 1 and row.target_period == "2023-04-01"
     stale = filled.forecasts[filled.forecasts.series_id.eq("003")].iloc[0]
     assert stale.stale and stale.target_period == "2023-02-01"
-    assert {"AFTER_CUTOFF", "IMPUTED_ZERO", "STALE"} <= set(filled.validation.issue_code)
+    assert {"AFTER_CUTOFF", "IMPUTED_ZERO", "STALE"} <= set(
+        filled.validation.issue_code
+    )
 
 
 def test_routing_ties_and_failure():
     data = panel([5] * 18)
-    config = ForecastConfig(models=("trailing_mean", "naive", "croston"), min_train=4,
-                            preference=("naive",), strategy="demand_pattern", max_folds=4)
+    config = ForecastConfig(
+        models=("trailing_mean", "naive", "croston"),
+        min_train=4,
+        preference=("naive",),
+        strategy="demand_pattern",
+        max_folds=4,
+    )
     result = forecast(data, config)
     assert result.forecasts.iloc[0].selected_model == "naive"
-    assert result.model_selection.set_index("model_id").loc["croston", "eligibility"] == "ROUTED_OUT"
+    assert (
+        result.model_selection.set_index("model_id").loc["croston", "eligibility"]
+        == "ROUTED_OUT"
+    )
     assert result.model_selection["fold_count"].max() == 4
     from sutra_forecasting import engine
 
@@ -90,12 +111,17 @@ def test_routing_ties_and_failure():
 
     engine._predict = fail
     try:
-        failed = forecast(data, ForecastConfig(models=("trailing_mean", "naive"), min_train=4))
+        failed = forecast(
+            data, ForecastConfig(models=("trailing_mean", "naive"), min_train=4)
+        )
     finally:
         engine._predict = original
     assert set(failed.model_failures.stage) == {"BACKTEST"}
     assert failed.forecasts.iloc[0].selected_model == "naive"
-    assert failed.model_selection.set_index("model_id").loc["trailing_mean", "eligibility"] == "FAILED_FOLD"
+    assert (
+        failed.model_selection.set_index("model_id").loc["trailing_mean", "eligibility"]
+        == "FAILED_FOLD"
+    )
 
 
 def test_invalid_series_and_config():
@@ -103,8 +129,13 @@ def test_invalid_series_and_config():
     assert result.forecasts.empty
     assert result.holdout_metrics.iloc[0].status == "NOT_AVAILABLE"
     for option in (
-        {"alpha": 0}, {"models": ("bad",)}, {"strategy": "bad"}, {"horizon": False},
-        {"holdout": 1}, {"tie_tolerance": -1}, {"preference": ("naive", "naive")},
+        {"alpha": 0},
+        {"models": ("bad",)},
+        {"strategy": "bad"},
+        {"horizon": False},
+        {"holdout": 1},
+        {"tie_tolerance": -1},
+        {"preference": ("naive", "naive")},
     ):
         try:
             ForecastConfig(**option)
@@ -127,7 +158,9 @@ def test_refit_failure_and_frozen_zero():
 
     engine._predict = fail
     try:
-        result = forecast(data, ForecastConfig(models=("naive", "trailing_mean"), min_train=4))
+        result = forecast(
+            data, ForecastConfig(models=("naive", "trailing_mean"), min_train=4)
+        )
     finally:
         engine._predict = original
     assert result.forecasts.iloc[0].selected_model == "trailing_mean"

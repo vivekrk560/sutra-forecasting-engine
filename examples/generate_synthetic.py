@@ -28,8 +28,11 @@ def generate(seed: int = 42) -> pd.DataFrame:
         "012-shift": np.where(index < 32, 20.0, 40.0),
     }
     dates = pd.date_range("2021-01-01", periods=48, freq="MS").strftime("%Y-%m-%d")
-    rows = [(key, period, float(value))
-            for key, values in series.items() for period, value in zip(dates, values)]
+    rows = [
+        (key, period, float(value))
+        for key, values in series.items()
+        for period, value in zip(dates, values)
+    ]
     return pd.DataFrame(rows, columns=["series_id", "period", "actual"])
 
 

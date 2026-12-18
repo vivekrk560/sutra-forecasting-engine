@@ -26,7 +26,6 @@ def test_duplicate_and_off_grid():
     ]
 
 
-
 def test_invalid_values_and_calendar():
     data = pd.DataFrame(
         [
@@ -53,8 +52,16 @@ def test_invalid_values_and_calendar():
 def test_schema_and_frequency():
     for data, frequency in (
         (pd.DataFrame(), "MS"),
-        (pd.DataFrame({"series_id": [None], "period": ["2025-01-01"], "actual": [1]}), "MS"),
-        (pd.DataFrame({"series_id": ["1"], "period": ["2025-01-01"], "actual": [1]}), "Q"),
+        (
+            pd.DataFrame(
+                {"series_id": [None], "period": ["2025-01-01"], "actual": [1]}
+            ),
+            "MS",
+        ),
+        (
+            pd.DataFrame({"series_id": ["1"], "period": ["2025-01-01"], "actual": [1]}),
+            "Q",
+        ),
     ):
         try:
             prepare(data, frequency)

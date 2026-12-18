@@ -54,8 +54,13 @@ class Forecaster:
 
     def is_eligible(self, history: Vector) -> tuple[bool, str]:
         """Check the smallest history on which this adapter can fit."""
-        minimum = {"seasonal_naive": self.season, "trailing_mean": self.window,
-                   "ses": 2, "holt": 4, "ets_additive": 2 * self.season}
+        minimum = {
+            "seasonal_naive": self.season,
+            "trailing_mean": self.window,
+            "ses": 2,
+            "holt": 4,
+            "ets_additive": 2 * self.season,
+        }
         if self.model == "ets_additive" and self.season < 2:
             return False, "additive seasonality requires a period of at least two"
         if len(history) < minimum.get(self.model, 1):
@@ -77,19 +82,27 @@ class Forecaster:
             self._rate = 0.0
         elif self.model in INTERMITTENT:
             model = cast(Literal["croston", "sba", "tsb"], self.model)
-            self._rate = intermittent_rate(history, model, alpha=self.alpha, beta=self.beta)
+            self._rate = intermittent_rate(
+                history, model, alpha=self.alpha, beta=self.beta
+            )
             self.diagnostics.update(alpha=self.alpha, beta=self.beta)
         elif self.model in SMOOTHING:
             with catch_warnings():
                 simplefilter("error", ConvergenceWarning)
                 try:
                     self._fit = self._fit_smoothing(history)
-                except (ValueError, OverflowError, ArithmeticError, np.linalg.LinAlgError,
-                        ConvergenceWarning) as error:
+                except (
+                    ValueError,
+                    OverflowError,
+                    ArithmeticError,
+                    np.linalg.LinAlgError,
+                    ConvergenceWarning,
+                ) as error:
                     raise FitError(str(error)) from error
             self.diagnostics["converged"] = True
             self.diagnostics["parameters"] = {
-                name: float(value) for name, value in self._fit.params.items()
+                name: float(value)
+                for name, value in self._fit.params.items()
                 if isinstance(value, (float, int)) and np.isfinite(value)
             }
         self._history = history.copy()
@@ -97,14 +110,19 @@ class Forecaster:
     def _fit_smoothing(self, history: Vector) -> Any:
         if self.model == "ses":
             return SimpleExpSmoothing(history, initialization_method="estimated").fit(
-                optimized=True, use_brute=False,
+                optimized=True,
+                use_brute=False,
             )
         if self.model == "holt":
             return Holt(history, initialization_method="estimated").fit(
-                optimized=True, use_brute=False,
+                optimized=True,
+                use_brute=False,
             )
         return ExponentialSmoothing(
-            history, trend="add", seasonal="add", seasonal_periods=self.season,
+            history,
+            trend="add",
+            seasonal="add",
+            seasonal_periods=self.season,
             initialization_method="estimated",
         ).fit(optimized=True, use_brute=False)
 
@@ -120,14 +138,18 @@ class Forecaster:
         elif self._fit is not None:
             values = np.asarray(self._fit.forecast(horizon), dtype=float)
         else:
-            values = baseline(self.model, self._history, horizon, self.season, self.window)
+            values = baseline(
+                self.model, self._history, horizon, self.season, self.window
+            )
         if values.shape != (horizon,) or not np.isfinite(values).all():
             raise FitError("invalid forecast shape or nonfinite prediction")
         self.diagnostics["clipped_count"] = int((values < 0).sum())
         return np.maximum(values, 0)
 
 
-def forecaster(model: str, season: int, window: int, alpha: float, beta: float) -> BaseForecaster:
+def forecaster(
+    model: str, season: int, window: int, alpha: float, beta: float
+) -> BaseForecaster:
     """Return a fresh instance for a known model ID."""
     if model not in MODELS:
         raise FitError(f"unknown model: {model}")

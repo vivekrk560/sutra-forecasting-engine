@@ -29,7 +29,9 @@ class ForecastConfig(RunConfig):
             raise ValueError("models must contain registered model IDs")
         for name in ("models", "preference"):
             values = tuple(getattr(self, name))
-            if len(set(values)) != len(values) or any(model not in MODELS for model in values):
+            if len(set(values)) != len(values) or any(
+                model not in MODELS for model in values
+            ):
                 raise ValueError(f"{name} must contain unique registered model IDs")
             object.__setattr__(self, name, values)
         if self.strategy not in ("all_eligible", "demand_pattern"):
