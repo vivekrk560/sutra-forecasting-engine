@@ -24,3 +24,13 @@ Maintainer review is pending.
 - Ruff, mypy, pytest-cov, the `build` frontend, and Python 3.12 were unavailable
   for local verification. The package installer had no matching dev-tool artifacts.
   Hosted CI results must be verified separately.
+
+### Hosted verification
+
+Codex inspected the first hosted job logs, corrected lint and mypy findings,
+and applied the Ruff formatter changes reported by CI. The final code check
+passed both Python 3.11 and 3.12, including Ruff lint, Ruff format, mypy,
+pytest with pytest-cov, and the `build` frontend. Each job ran 15 tests
+with 95% source coverage.
+
+[GitHub Actions run](https://github.com/vivekrk560/sutra-forecasting-engine/actions/runs/50271799274)
