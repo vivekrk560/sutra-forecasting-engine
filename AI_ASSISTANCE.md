@@ -48,3 +48,13 @@ Hosted Python 3.11 and 3.12 passed all quality gates with 22 tests and
 after updating the bootstrap tools. Before-and-after reproductions, exact runs,
 audit scope and remaining release decisions are in the
 [technical review resolution](docs/technical_review_resolution.md).
+
+## 2026-12-30 portfolio documentation and licensing
+
+ChatGPT updated the public README, including architecture, verified historical
+quality metrics and reproducible plotting examples. The owner confirmed his
+copyright and publication rights and authorized the custom evaluation license.
+ChatGPT prepared the license text, updated documentation and package metadata.
+The license has not been independently reviewed by legal counsel; no new
+numerical verification or local build is claimed for these documentation and
+metadata changes. Hosted workflows provide subsequent verification evidence.

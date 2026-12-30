@@ -10,7 +10,7 @@ Act as the implementation engineer. Build an installable, tested Python reposito
 
 Use Codex as the coding assistant. Record actual assistance in `AI_ASSISTANCE.md`, including tasks, tool used and tests run. Do not claim Claude, Grok, ChatGPT or a human reviewed the implementation unless that really occurred. Technical decisions and final responsibility belong to the maintainer. This is a general portfolio project; any later paid coding-assistant evaluation must follow that project's actual eligibility and outside-AI rules.
 
-**Clean-room/IP rule:** use synthetic data, public formulas, original requirements and permitted libraries only. Never access/copy employer or customer scripts, confidential data, enterprise model settings, credentials, or internal documents. No hidden API keys, no network calls at runtime. The proposed open-source license is MIT; add the actual license only if owner confirms rights and licensing. Keep private until explicit permission to publish. Never create/push a remote or modify repo visibility without owner approval.
+**Clean-room/IP rule:** use synthetic data, public formulas, original requirements and permitted libraries only. Never access/copy employer or customer scripts, confidential data, enterprise model settings, credentials, or internal documents. No hidden API keys, no network calls at runtime. The original proposal was MIT; on 30 December 2026 the owner confirmed copyright and publication rights and approved the proprietary Sutra Forecasting Engine Evaluation License v1.0 (see LICENSE). Public evaluation is permitted subject to that license; commercial rights remain reserved. Never create/push a remote or modify repo visibility without owner approval.
 
 ## 2. Product definition and scope
 
@@ -56,7 +56,7 @@ sutra-forecasting-engine/
   README.md
   CONTRIBUTING.md
   CHANGELOG.md
-  LICENSE (after owner authorization)
+  LICENSE (owner-approved evaluation terms)
   pyproject.toml
   src/sutra_forecasting/
     __init__.py

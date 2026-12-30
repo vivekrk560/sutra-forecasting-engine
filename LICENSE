@@ -1,0 +1,80 @@
+SUTRA FORECASTING ENGINE EVALUATION LICENSE
+Version 1.0 — 30 December 2026
+
+Copyright (c) 2026 Vivek Ram Kondapalli. All rights reserved, except as
+expressly permitted below.
+
+1. Scope
+This license applies to the original Sutra Forecasting Engine source code,
+documentation, tests and examples made available under this LICENSE by
+Vivek Ram Kondapalli (the "Licensor"), to the extent the Licensor holds
+the applicable rights (the "Software"). Third-party materials and
+dependencies remain subject to their respective licenses and notices.
+
+2. Evaluation permission
+The Licensor grants you a worldwide, royalty-free, non-exclusive,
+non-transferable and non-sublicensable license, for the duration of the
+applicable copyright, to inspect, download, install, execute, test,
+benchmark and locally modify the Software solely for your own internal
+educational, research, technical assessment or non-production evaluation
+purposes. Organizations may conduct internal technical assessments,
+including recruitment and procurement evaluations. Copies and local
+modifications must retain this license and the applicable copyright notices.
+This permission does not authorize operational deployment or the provision
+of a commercial service.
+
+3. Reserved rights
+Except as expressly authorized by section 2, applicable law, the GitHub
+Terms of Service or a separate written agreement from the Licensor, you
+may not:
+- deploy the Software or any modified version in a production or
+  operational environment;
+- commercialize, sell, rent, sublicense, or offer it as a hosted or
+  managed service;
+- incorporate the Software or its derivative works into commercial
+  products, client deliverables or services;
+- distribute, republish or otherwise make copies or derivative works
+  available to third parties outside the permitted GitHub functionality; or
+- use the Software or its derivative works to develop or train a
+  commercially distributed AI model.
+
+For production, commercial deployment, redistribution or any other use
+outside the evaluation permission, obtain separate written authorization
+from the Licensor. The Licensor may grant such authorizations on separately
+negotiated terms. No fee is payable for permitted evaluation under this
+license. No ownership, patent or trademark rights are transferred or
+licensed by implication. This license does not restrict independent use of
+publicly known algorithms or ideas, or rights that cannot lawfully be
+restricted.
+
+4. GitHub and third-party rights
+Nothing in this license limits rights granted under the applicable GitHub
+Terms of Service, including viewing and forking the public repository
+through GitHub's permitted functionality, or rights provided by applicable
+law. A GitHub fork does not by itself grant additional commercial or
+redistribution rights beyond those applicable terms. Third-party materials
+and software, including dependencies, are not relicensed by this document.
+
+5. Termination
+The permissions in section 2 terminate if you materially breach this
+license. Upon termination, cease use and delete evaluation copies and
+local modifications, except as required by law or as separately permitted
+by applicable GitHub terms or written authorization. Termination does not
+affect any rights granted under a separate license or applicable law.
+
+6. Disclaimer and limitation of liability
+To the maximum extent permitted by applicable law, the Software is provided
+"AS IS" without warranty of any kind, express or implied, including
+merchantability, fitness for a particular purpose, accuracy, reliability
+or non-infringement. In no event shall the Licensor be liable for claims,
+damages or other liability arising out of or in connection with the
+Software or its use, to the extent permitted by applicable law. Nothing in
+this license excludes liability that cannot lawfully be excluded.
+
+7. Contact
+For commercial licensing or other permissions, contact Vivek Ram
+Kondapalli through the GitHub repository owner profile:
+https://github.com/vivekrk560
+
+This is a source-available proprietary evaluation license, not an
+OSI-approved open-source license.

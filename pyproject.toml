@@ -6,6 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "sutra-forecasting-engine"
 version = "0.1.0.dev0"
 description = "Sutra Forecasting Engine"
+license = "LicenseRef-Sutra-Evaluation-1.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["pandas>=2.2,<3", "numpy>=1.26,<3", "statsmodels>=0.14.5,<0.15"]
 
